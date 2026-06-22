@@ -369,3 +369,33 @@ def detect_head_shoulders(df: pd.DataFrame,
         })
 
     return {"detected": len(patterns_out) > 0, "patterns": patterns_out}
+
+# ── drawing + registration ──────────────────────────────────────────────
+from patternscan._render import ln, mk, star
+from patternscan.registry import Pattern, register
+
+
+def _detect(df):
+    return detect_head_shoulders(df, HSConfig(require_breakdown=True))["patterns"]
+
+
+def _entry(p):
+    return p["meta"].get("breakdown_idx")
+
+
+def _draw(df, p):
+    pts, neck = p["points"], p["lines"]["neckline"]
+    fx = [pts["left_shoulder"]["x"], neck[0]["x"], pts["head"]["x"],
+          neck[1]["x"], pts["right_shoulder"]["x"]]
+    fy = [pts["left_shoulder"]["y"], neck[0]["y"], pts["head"]["y"],
+          neck[1]["y"], pts["right_shoulder"]["y"]]
+    bd = _entry(p)
+    return [
+        ln(fx, fy), mk(fx, fy, "diamond"),
+        ln([neck[0]["x"], neck[1]["x"]], [neck[0]["y"], neck[1]["y"]], dash="dot"),
+        star(bd, float(df["Close"].iloc[bd])),
+    ]
+
+
+register(Pattern("head_shoulders", "Head & Shoulders", "chart", "bear", "#e53935",
+                 _detect, _draw, _entry))

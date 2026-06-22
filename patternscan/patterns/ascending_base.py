@@ -203,3 +203,54 @@ class AscendingBaseDetector:
                 keep.append(c)
         keep.sort(key=lambda p: p.start_idx)
         return keep
+
+
+# ── drawing + registration ──────────────────────────────────────────────
+from patternscan._render import ln, mk, star
+from patternscan.registry import Pattern as _RegPattern, register
+
+
+def fit_arc(x0, xt, x1, y0, yt, y1):
+    coeffs = np.polyfit(np.array([x0, xt, x1], float),
+                        np.array([y0, yt, y1], float), 2)
+    xd = np.arange(int(x0), int(x1) + 1)
+    yd = np.polyval(coeffs, xd.astype(float))
+    return [int(x) for x in xd], [float(y) for y in yd]
+
+
+def build_arcs(df, p):
+    highs, lows = df["High"].values, df["Low"].values
+    piv = p.pivot_idxs
+    peaks = [int(np.argmax(highs[p.start_idx:piv[0] + 1])) + p.start_idx
+             if piv[0] > p.start_idx else p.start_idx]
+    for k in range(len(piv) - 1):
+        peaks.append(int(np.argmax(highs[piv[k]:piv[k + 1] + 1])) + piv[k])
+    tail = min(p.breakout_idx, len(df) - 1)
+    peaks.append(int(np.argmax(highs[piv[-1]:tail + 1])) + piv[-1]
+                 if tail > piv[-1] else piv[-1])
+    arcs = []
+    for k in range(len(piv)):
+        xt = piv[k]
+        half = min(xt - peaks[k], peaks[k + 1] - xt)
+        if half < 2:
+            continue
+        arcs.append(fit_arc(xt - half, xt, xt + half,
+                            highs[xt - half], lows[xt], highs[xt + half]))
+    return arcs
+
+
+def _detect(df):
+    return AscendingBaseDetector().detect(df)
+
+
+def _draw(df, p):
+    shapes = [ln([p.start_idx, p.breakout_idx], [p.base_high, p.base_high])]
+    for xs, ys in build_arcs(df, p):
+        shapes.append(ln(xs, ys))
+    shapes.append(mk(p.pivot_idxs, p.pivot_lows, "triangle-up"))
+    shapes.append(star(p.breakout_idx, float(df["Close"].iloc[p.breakout_idx])))
+    return shapes
+
+
+register(_RegPattern("ascending_base", "Ascending Base", "chart", "bull", "#4caf50",
+                 _detect, _draw, lambda p: p.breakout_idx))

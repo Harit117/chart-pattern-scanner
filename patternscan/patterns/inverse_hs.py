@@ -372,3 +372,33 @@ def detect_inverse_head_shoulders(df: pd.DataFrame,
         })
 
     return {"detected": len(patterns_out) > 0, "patterns": patterns_out}
+
+# ── drawing + registration ──────────────────────────────────────────────
+from patternscan._render import ln, mk, star
+from patternscan.registry import Pattern, register
+
+
+def _detect(df):
+    return detect_inverse_head_shoulders(df, InvHSConfig(require_breakout=True))["patterns"]
+
+
+def _entry(p):
+    return p["meta"].get("breakout_idx")
+
+
+def _draw(df, p):
+    pts, neck = p["points"], p["lines"]["neckline"]
+    fx = [pts["left_shoulder"]["x"], neck[0]["x"], pts["head"]["x"],
+          neck[1]["x"], pts["right_shoulder"]["x"]]
+    fy = [pts["left_shoulder"]["y"], neck[0]["y"], pts["head"]["y"],
+          neck[1]["y"], pts["right_shoulder"]["y"]]
+    bo = _entry(p)
+    return [
+        ln(fx, fy), mk(fx, fy, "diamond"),
+        ln([neck[0]["x"], neck[1]["x"]], [neck[0]["y"], neck[1]["y"]], dash="dot"),
+        star(bo, float(df["Close"].iloc[bo])),
+    ]
+
+
+register(Pattern("inverse_hs", "Inverse H&S", "chart", "bull", "#66bb6a",
+                 _detect, _draw, _entry))

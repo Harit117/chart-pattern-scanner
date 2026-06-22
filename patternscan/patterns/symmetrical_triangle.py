@@ -210,3 +210,31 @@ def detect_symmetrical_triangle(df: pd.DataFrame,
     for c in keep:
         del c["_first"], c["_last"], c["_conv"]
     return {"detected": len(keep) > 0, "patterns": keep}
+
+
+# ── drawing + registration ──────────────────────────────────────────────
+from patternscan._render import ln, mk, star
+from patternscan.registry import Pattern, register
+
+
+def _detect(df):
+    return detect_symmetrical_triangle(df)["patterns"]
+
+
+def _draw(df, p):
+    res, sup = p["lines"]["resistance"], p["lines"]["support"]
+    rx = list(range(res["start_idx"], res["end_idx"] + 1))
+    sx = list(range(sup["start_idx"], sup["end_idx"] + 1))
+    return [
+        ln(rx, [res["slope"] * x + res["intercept"] for x in rx]),
+        ln(sx, [sup["slope"] * x + sup["intercept"] for x in sx]),
+        mk([t["x"] for t in p["points"]["resistance_touches"]],
+           [t["y"] for t in p["points"]["resistance_touches"]], "triangle-down"),
+        mk([t["x"] for t in p["points"]["support_touches"]],
+           [t["y"] for t in p["points"]["support_touches"]], "triangle-up"),
+        star(p["points"]["breakout"]["x"], p["points"]["breakout"]["y"]),
+    ]
+
+
+register(Pattern("symmetrical_triangle", "Symmetrical Triangle", "chart", "both",
+                 "#ffee58", _detect, _draw, lambda p: p["points"]["breakout"]["x"]))

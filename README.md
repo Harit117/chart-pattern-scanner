@@ -50,8 +50,8 @@ Requires Python 3.9+.
 ### Interactive dashboard (all patterns, filterable)
 
 ```bash
-python -m patternscan.backtest_dashboard
-python -m patternscan.backtest_dashboard --tickers NVDA,AAPL,TSLA --period 5y
+python -m patternscan.dashboard
+python -m patternscan.dashboard --tickers NVDA,AAPL,TSLA --period 5y
 ```
 
 Opens `pattern_dashboard.html` with a sidebar to filter by **stock**
@@ -61,34 +61,49 @@ visible charts — no re-scan.
 
 ### Per-pattern report pages
 
-Each pattern has a dedicated page with a backtest summary (TP +2 / SL −1 ATR,
-15-bar horizon) and shape-quality readouts:
+`report.py` generates a focused backtest page for one chart pattern (or every
+chart pattern), with a trade summary (TP +2 / SL −1 ATR, 15-bar horizon):
 
 ```bash
-python -m patternscan.backtest_ascending_base
-python -m patternscan.backtest_ascending_triangle
-python -m patternscan.backtest_descending_triangle
-python -m patternscan.backtest_symmetrical_triangle
-python -m patternscan.backtest_falling_wedge
-python -m patternscan.backtest_rising_wedge
-python -m patternscan.backtest_inverse_hs
-python -m patternscan.backtest_head_shoulders
-python -m patternscan.backtest_cup_curved          # cup with handle
-python -m patternscan.backtest_cup_no_handle        # cup without handle
-python -m patternscan.backtest_double_top_bottom
+python -m patternscan.report --list                 # list pattern keys
+python -m patternscan.report --pattern falling_wedge
+python -m patternscan.report                         # all chart patterns
 ```
 
 Common flags: `--tickers AAA,BBB` · `--period 1y|2y|5y` · `--no-open`.
 
-## Use a detector directly
+## Architecture
+
+Each chart pattern is a self-contained module in `patternscan/patterns/` that
+**registers itself** with the central registry, exposing a uniform interface:
+
+```python
+detect(df)          -> list of detected patterns
+draw(df, pattern)   -> shapes to plot for that pattern
+entry_idx(pattern)  -> the breakout/breakdown bar
+```
+
+The dashboard and report pages just loop over `registry.all_patterns()` —
+**adding a new pattern is one new file** under `patterns/` that calls
+`register(...)`; nothing else needs editing.
+
+### Use a detector directly
 
 ```python
 from patternscan.data_fetcher import fetch_stock_data
-from patternscan.falling_wedge import detect_falling_wedge
+from patternscan.patterns.falling_wedge import detect_falling_wedge
 
 df = fetch_stock_data("AAPL", "1d", "2y")
 result = detect_falling_wedge(df)
 print(result["detected"], len(result["patterns"]))
+```
+
+Or via the registry:
+
+```python
+from patternscan import registry
+pat = registry.get("falling_wedge")
+patterns = pat.detect(df)
 ```
 
 Every detector returns `{"detected": bool, "patterns": [...]}` where each
@@ -98,12 +113,18 @@ pattern carries its structural points, lines, and quality metadata.
 
 ```
 patternscan/
+  registry.py                  # central pattern registry
+  _render.py                   # shape helpers + Plotly renderer
   data_fetcher.py              # yfinance wrapper
-  <pattern>_*.py / *.py        # one detector per pattern
+  patterns/                    # one self-registering file per chart pattern
+    ascending_base.py
+    falling_wedge.py
+    ... (11 chart patterns)
   candlestick_patterns.py      # 15 candlestick detectors
+  candlesticks.py              # registers the candlesticks
   _pattern_backtest.py         # shared trade model + report builder
-  backtest_*.py                # per-pattern report pages
-  backtest_dashboard.py        # the interactive dashboard
+  report.py                    # per-pattern report pages
+  dashboard.py                 # the interactive dashboard
 ```
 
 ## Notes

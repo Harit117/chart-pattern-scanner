@@ -201,3 +201,27 @@ def detect_double(df: pd.DataFrame, cfg: Optional[DoubleConfig] = None) -> dict:
     for c in keep:
         del c["_first"], c["_last"], c["_prom"]
     return {"detected": len(keep) > 0, "patterns": keep}
+
+
+# ── drawing + registration ──────────────────────────────────────────────
+from patternscan._render import ln, mk, star
+from patternscan.registry import Pattern, register
+
+
+def _detect(df):
+    return detect_double(df)["patterns"]
+
+
+def _draw(df, p):
+    pts, neck = p["points"], p["lines"]["neckline"]
+    sx = [pts["p1"]["x"], pts["mid"]["x"], pts["p2"]["x"]]
+    sy = [pts["p1"]["y"], pts["mid"]["y"], pts["p2"]["y"]]
+    return [
+        ln(sx, sy), mk(sx, sy, "diamond"),
+        ln([neck[0]["x"], neck[1]["x"]], [neck[0]["y"], neck[1]["y"]], dash="dot"),
+        star(pts["breakout"]["x"], pts["breakout"]["y"]),
+    ]
+
+
+register(Pattern("double", "Double Bottom/Top", "chart", "both", "#42a5f5",
+                 _detect, _draw, lambda p: p["points"]["breakout"]["x"]))

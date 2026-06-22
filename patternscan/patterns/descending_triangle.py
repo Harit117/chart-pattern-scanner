@@ -203,3 +203,30 @@ def detect_descending_triangle(df: pd.DataFrame,
     for c in keep:
         del c["_first"], c["_last"], c["_r2"]
     return {"detected": len(keep) > 0, "patterns": keep}
+
+
+# ── drawing + registration ──────────────────────────────────────────────
+from patternscan._render import ln, mk, star
+from patternscan.registry import Pattern, register
+
+
+def _detect(df):
+    return detect_descending_triangle(df)["patterns"]
+
+
+def _draw(df, p):
+    sup, res = p["lines"]["support"], p["lines"]["resistance"]
+    rx = list(range(res["start_idx"], res["end_idx"] + 1))
+    return [
+        ln([sup["start_idx"], sup["end_idx"]], [sup["intercept"], sup["intercept"]]),
+        ln(rx, [res["slope"] * x + res["intercept"] for x in rx]),
+        mk([t["x"] for t in p["points"]["support_touches"]],
+           [t["y"] for t in p["points"]["support_touches"]], "triangle-up"),
+        mk([t["x"] for t in p["points"]["resistance_touches"]],
+           [t["y"] for t in p["points"]["resistance_touches"]], "triangle-down"),
+        star(p["points"]["breakdown"]["x"], p["points"]["breakdown"]["y"]),
+    ]
+
+
+register(Pattern("descending_triangle", "Descending Triangle", "chart", "bear",
+                 "#ffa726", _detect, _draw, lambda p: p["points"]["breakdown"]["x"]))

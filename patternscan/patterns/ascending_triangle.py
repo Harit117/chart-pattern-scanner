@@ -336,3 +336,29 @@ def _deduplicate(patterns):
         else:
             result.append(p)
     return result
+
+
+# ── drawing + registration ──────────────────────────────────────────────
+from patternscan._render import ln, mk, star
+from patternscan.registry import Pattern, register
+
+
+def _detect(df):
+    return detect_ascending_triangles(df, make_config("medium_vol"))
+
+
+def _draw(df, p):
+    shapes = [ln([p.start_idx, p.breakout_idx],
+                 [p.resistance_level, p.resistance_level])]
+    xr = list(range(p.start_idx, p.end_idx + 1))
+    shapes.append(ln(xr, [p.support_slope * x + p.support_intercept for x in xr]))
+    shapes.append(mk(p.resistance_touches,
+                     [df["High"].iloc[i] for i in p.resistance_touches], "triangle-down"))
+    shapes.append(mk(p.support_lows,
+                     [df["Low"].iloc[i] for i in p.support_lows], "triangle-up"))
+    shapes.append(star(p.breakout_idx, float(df["Close"].iloc[p.breakout_idx])))
+    return shapes
+
+
+register(Pattern("ascending_triangle", "Ascending Triangle", "chart", "bull",
+                 "#26c6da", _detect, _draw, lambda p: p.breakout_idx))

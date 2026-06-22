@@ -286,3 +286,28 @@ def detect_curved_cup_with_handle(df: pd.DataFrame,
         })
 
     return {"detected": len(out) > 0, "patterns": out}
+
+
+# ── drawing + registration ──────────────────────────────────────────────
+from patternscan._render import ln, mk, star
+from patternscan.registry import Pattern, register
+
+
+def _detect(df):
+    return detect_curved_cup_with_handle(df)["patterns"]
+
+
+def _draw(df, p):
+    pts, curve = p["points"], p["curve"]
+    rim_y = max(pts["left_rim"]["y"], pts["right_rim"]["y"])
+    keys = ["left_rim", "cup_low", "right_rim", "handle_low"]
+    return [
+        ln(curve["x"], curve["y"]),
+        ln([pts["left_rim"]["x"], pts["breakout"]["x"]], [rim_y, rim_y], dash="dash"),
+        mk([pts[k]["x"] for k in keys], [pts[k]["y"] for k in keys], "diamond"),
+        star(pts["breakout"]["x"], pts["breakout"]["y"]),
+    ]
+
+
+register(Pattern("cup_with_handle", "Cup With Handle", "chart", "bull", "#ec407a",
+                 _detect, _draw, lambda p: p["points"]["breakout"]["x"]))
