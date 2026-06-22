@@ -24,7 +24,7 @@ from typing import List, Optional
 import warnings
 warnings.filterwarnings("ignore")
 
-from patternscan.cup_handle_curved import _compute_atr, _swing_highs, _fit_bowl
+from patternscan.patterns.cup_with_handle import _compute_atr, _swing_highs, _fit_bowl
 
 
 @dataclass
